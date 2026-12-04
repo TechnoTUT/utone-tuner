@@ -9,3 +9,6 @@ build/
 
 # measurement output
 /results/
+
+# reference material exported from Notion (not committed)
+*.zip
