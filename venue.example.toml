@@ -1,0 +1,32 @@
+# 会場プロファイルの例。venue.toml にコピーして会場に合わせる。
+
+[audio]
+device = "Volt 2"     # デバイス名の一部
+mic_input = 1         # 測定マイクをつないだ入力
+loopback_input = 2    # calibrate-geq でループバックケーブルをつなぐ入力
+
+[signal]
+# Volt 2 の Monitor Out をつないだ Ui12 のチャンネル
+inputs = [["input", 7], ["input", 8]]
+
+[optimize]
+max_boost_db = 3.0
+
+[[outputs]]
+name = "スピーカー①"
+geq = "master"
+target = "full_range"
+lf_cutoff_hz = 80
+
+[[outputs]]
+name = "スピーカー②"
+geq = "aux1"
+target = "full_range"
+lf_cutoff_hz = 80
+
+[[outputs]]
+name = "ウーファー"
+geq = "aux3"
+target = "subwoofer"
+lf_cutoff_hz = 35
+hf_cutoff_hz = 100
