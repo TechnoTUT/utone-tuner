@@ -1,0 +1,3 @@
+[submodule "soundcraft-api"]
+	path = soundcraft-api
+	url = https://github.com/TechnoTUT/soundcraft-api.git

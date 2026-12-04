@@ -1,0 +1,45 @@
+[project]
+name = "utone-tuner"
+version = "0.1.0"
+description = "Measure the PA speakers and flatten their response with the Soundcraft Ui12 graphic EQ"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "matplotlib>=3.9",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "soundcraft-api",
+    "sounddevice>=0.5",
+]
+
+[project.scripts]
+utone-tuner = "utone_tuner.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "soundcraft-api[server]",
+    "soundcraft-ui-mock",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv.sources]
+# git submodule: TechnoTUT/soundcraft-api
+soundcraft-api = { path = "soundcraft-api", editable = true }
+# soundcraft-api's own submodule: TechnoTUT/soundcraft-ui-mock (dev only)
+soundcraft-ui-mock = { path = "soundcraft-api/mock", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["soundcraft-api"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
