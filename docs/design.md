@@ -52,48 +52,15 @@ Python のプロジェクトは uv で動かす。Windows、macOS、Linux で動
 
 ## 3. soundcraft-api
 
-soundcraft-api はミキサーを操作し、その操作を HTTP で提供する。
+soundcraft-api はミキサーを操作し、その操作を HTTP で提供する。サーバーと Python クライアント（`Client` と `AsyncClient`）からなる。tuner はクライアントだけを使う。
 
-3 つの部分からなる。
+tuner は特に次の 3 つの機能を使う。
 
-- **core**: ミキサーへの接続、状態のミラー、フェード、安全ルール。
-- **server**: FastAPI のアプリ。core の操作を 1 つずつ HTTP のエンドポイントとして公開する。FastAPI は `/docs` に API のページも自動で作るので、部員がブラウザで API を読み、試せる。
-- **client**: `Client`（同期）と `AsyncClient`（非同期）。メソッドは同じ。
+- GEQ の 31 バンドを 1 回のリクエストで設定する。
+- ゆっくり上げている途中のレベルが目標に届くまで待つ。
+- メーターと RTA のデータをストリームで受け取る。
 
-クライアントが必要とするパッケージは少ない。サーバー用のパッケージは `server` extra で別にインストールするので、MCP と utone-tuner には入らない。
-
-### サーバーの起動
-
-```bash
-uv run soundcraft-api                                   # http://127.0.0.1:8180、認証なし
-SOUNDCRAFT_API_TOKEN=xxxx uv run soundcraft-api --host 0.0.0.0
-```
-
-localhost で待ち受けるときは認証がいらない。それ以外のアドレスで待ち受けるときは、トークンを設定するか、`--no-auth` で認証を明示的に切る必要がある。
-
-### tuner が使う主なエンドポイント
-
-tuner は特に次の 3 つのエンドポイントを使う。
-
-- `PUT /v1/geq/{target}`: GEQ の 31 バンドを 1 回のリクエストで設定する。
-- `GET /v1/fades`: 実行中のフェードを一覧する。tuner はこれでブーストが終わるのを待てる。
-- `WS /v1/stream`: メーター、RTA、状態の変化、フェードの進み具合を送り続ける。
-
-すべてのエンドポイントは付録 A に載せる。
-
-### クライアントの使い方
-
-```python
-from soundcraft_api.client import Client
-
-api = Client()                              # SOUNDCRAFT_API_URL と SOUNDCRAFT_API_TOKEN を読む
-api.get_geq("aux1")
-api.set_geq("aux1", [0.0] * 31)
-api.set_mute(("input", 7), True)
-api.wait_fades(timeout=60)
-```
-
-サーバーがエラーを返すと、クライアントは `ConfirmRequired` や `MixerNotReady` などの例外を出す。
+サーバーの起動方法、HTTP API、クライアントの使い方は [soundcraft-api の README](https://github.com/TechnoTUT/soundcraft-api) にある。
 
 ## 4. soundcraft-ui-mcp
 
@@ -198,52 +165,3 @@ utone-tuner calibrate-geq                  # §5.4
 - SIGTERM を受けると、サーバーはすべてのフェードを止め、ミキサーとの接続を閉じてから終了する。
 - tuner の処理はコマンドラインの部分と分けてあるので、後から Web UI 付きのサービスとして動かせる。
 - オーディオは `AudioIO` を通す。Pod に `/dev/snd` をマウントすれば、ノードに挿した Volt 2 を使える。dmxctl が USB-DMX をマウントしているのと同じ方法である。
-
-## 付録 A. HTTP API（v1）
-
-チャンネルは `{type}/{n}` と書く。`type` は `input`、`line`、`player`、`fx`、`sub`、`aux` のいずれかで、`n` は 1 から数える。マスターは `master`。GEQ の対象は `master` または `aux1`〜`aux4`。
-
-| メソッドとパス | 用途 |
-| --- | --- |
-| `GET /healthz` | サーバーがミキサーに接続しているか |
-| `GET /v1/status` | 接続、機種、ファームウェア、フェード |
-| `POST /v1/reconnect` | ミキサーに接続し直す |
-| `GET /v1/overview` | 全チャンネルの概要 |
-| `GET /v1/channels/{type}/{n}` | 1 チャンネルの詳細 |
-| `PUT /v1/channels/{type}/{n}/fader` | フェーダーを設定する |
-| `PUT /v1/channels/{type}/{n}/mute` | ミュートする・解除する |
-| `PUT /v1/channels/{type}/{n}/solo` | ソロ |
-| `PUT /v1/channels/{type}/{n}/pan` | パン |
-| `GET /v1/aux/{bus}` | AUX のミックス |
-| `PUT /v1/aux/{bus}/sends/{type}/{n}` | AUX への送りのレベルを設定する |
-| `PUT /v1/aux/{bus}/sends/{type}/{n}/mute` | AUX への送りをミュートする |
-| `PUT /v1/aux/{bus}/sends/{type}/{n}/pan` | AUX への送りのパン |
-| `PUT /v1/aux/{bus}/sends/{type}/{n}/tap` | AUX への送りの取り出し位置（PRE/POST） |
-| `GET /v1/channels/{type}/{n}/eq` | チャンネル EQ |
-| `PUT /v1/channels/{type}/{n}/eq/bands/{band}` | チャンネル EQ のバンドを設定する |
-| `PUT /v1/channels/{type}/{n}/eq/bypass` | チャンネル EQ をバイパスする |
-| `PUT /v1/channels/{type}/{n}/hpf` | ハイパスフィルター |
-| `GET /v1/channels/{type}/{n}/dynamics` | コンプレッサーとゲート |
-| `PUT /v1/channels/{type}/{n}/dynamics/compressor` | コンプレッサーを設定する |
-| `PUT /v1/channels/{type}/{n}/dynamics/gate` | ゲートを設定する |
-| `PUT /v1/channels/{type}/{n}/dynamics/bypass` | コンプレッサーまたはゲートをバイパスする |
-| `GET /v1/meters` | メーターのレベル |
-| `GET /v1/spectrum` | RTA を 31 バンドにまとめた値 |
-| `GET /v1/geq/{target}` | GEQ のゲイン |
-| `PUT /v1/geq/{target}` | GEQ の 31 バンドをまとめて設定する |
-| `PUT /v1/geq/{target}/bands/{band}` | GEQ の 1 バンドを設定する |
-| `POST /v1/geq/{target}/reset` | GEQ をフラットに戻す（`confirm` が必要） |
-| `PUT /v1/geq/{target}/bypass` | GEQ をバイパスする |
-| `GET /v1/fades` | 実行中と最近のフェード |
-| `DELETE /v1/fades` | すべてのフェードを止める |
-| `WS /v1/stream` | メーター、RTA、状態の変化、フェードを送り続ける |
-
-エラーは `{"error": {"code": ..., "message": ...}}` の形で返る。
-
-| HTTP | code | 意味 |
-| --- | --- | --- |
-| 400 | `invalid_argument` | パラメーターが正しくない |
-| 400 | `invalid_address` | チャンネル、バス、バンドが存在しない |
-| 401 | `unauthorized` | トークンがない、または正しくない |
-| 409 | `confirm_required` | 安全上限を超えている。意図したものなら `confirm: true` を付けて再実行する |
-| 503 | `mixer_not_ready` | サーバーがミキサーに接続していない |
