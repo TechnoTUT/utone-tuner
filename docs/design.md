@@ -1,7 +1,5 @@
 # PA オートチューン 設計
 
-ステータス: 草案（2026-12-05）
-
 ## 1. 目的
 
 会場の周波数特性をフラットにする作業を自動化したい。
@@ -91,12 +89,9 @@ api.wait_fades(timeout=60)
 
 サーバーがエラーを返すと、クライアントは `ConfirmRequired` や `MixerNotReady` などの例外を出す。
 
-## 4. soundcraft-ui-mcp の変更
+## 4. soundcraft-ui-mcp
 
-- core のコードと mock の submodule を削除し、soundcraft-api を submodule として加える。
-- 各ツールを `AsyncClient` の 1 回の呼び出しにする。ツールの名前、引数、結果は変えない。
-- MCP サーバーの接続先の API は、`SOUNDCRAFT_API_URL` と `SOUNDCRAFT_API_TOKEN` で指定する。
-- soundcraft-api を先に起動する必要があることを README に書く。
+soundcraft-ui-mcp は soundcraft-api を submodule として含む。MCP の各ツールは `AsyncClient` を 1 回呼び、その結果を返す。MCP サーバーは `SOUNDCRAFT_API_URL` と `SOUNDCRAFT_API_TOKEN` で API の場所を知るので、先に soundcraft-api を起動しておく必要がある。
 
 ## 5. utone-tuner
 
@@ -197,29 +192,6 @@ utone-tuner calibrate-geq                  # §5.4
 - SIGTERM を受けると、サーバーはすべてのフェードを止め、ミキサーとの接続を閉じてから終了する。
 - tuner の処理はコマンドラインの部分と分けてあるので、後から Web UI 付きのサービスとして動かせる。
 - オーディオは `AudioIO` を通す。Pod に `/dev/snd` をマウントすれば、ノードに挿した Volt 2 を使える。dmxctl が USB-DMX をマウントしているのと同じ方法である。
-
-## 7. 作業計画
-
-1. soundcraft-api を作る。履歴は新しく始め、最初のコミットメッセージは「init」とする。
-2. サーバー、クライアント、そのテストを、mock のミキサーを相手に作る。
-3. soundcraft-ui-mcp をクライアントを使う形に書き換える。
-4. tuner の測定とゲイン計算を作り、合成信号でテストする。
-5. 偽のオーディオデバイスと mock のミキサーで、補正の流れ全体を動かす。
-6. 実機で試し、結果を REW と比べる。
-
-## 8. 決定事項と未決事項
-
-決定事項:
-
-- soundcraft-api は新しい履歴で始める。最初のコミットメッセージは「init」。
-- CH 7/8 のルーティングは tuner が自分で設定し、終わったら元に戻す。
-- 目標の特性はフラット。
-
-未決事項:
-
-1. MCP サーバーや tuner が soundcraft-api を自動で起動するべきか。案では起動しない（先に API を起動しておく）。
-2. ブーストの上限は既定の +3 dB でよいか。
-3. §5.4 のためのループバック用ケーブル（Ui12 の出力から Volt 2 の入力 2 へ）を用意できるか。
 
 ## 付録 A. HTTP API（v1）
 
