@@ -1,4 +1,4 @@
-# PA オートチューン 設計
+# 設計
 
 ## 1. 目的
 
@@ -12,7 +12,7 @@
 4. 計算したゲインを Ui12 に手で入力する。
 5. もう一度測定して比べる。
 
-新しいツール utone-tuner は、これらの手順をすべて自動で行う。
+utone-tuner は、これらの手順をすべて自動で行う。
 
 フラットな特性は音作りの出発点である。ジャンルやイベントに合わせた音作りは、これまでどおり人がその上に重ねて行う。
 
@@ -22,18 +22,24 @@
 
 | リポジトリ | 役割 |
 | --- | --- |
-| soundcraft-api（新規） | ミキサーを操作する HTTP サーバーと、その Python クライアント |
+| soundcraft-api | ミキサーを操作する HTTP サーバーと、その Python クライアント |
 | soundcraft-ui-mcp | MCP サーバー。soundcraft-api を呼ぶだけ |
 | utone-tuner（このリポジトリ） | スピーカーを測定し、soundcraft-api を通して GEQ を補正する |
 
-```
-soundcraft-ui-mcp ──┐
-                    ├── HTTP ──▶ soundcraft-api ── WebSocket ──▶ Ui12
-utone-tuner ────────┘
-    │
-    └── USB ── Volt 2 ── Monitor Out ──▶ Ui12 CH 7/8 ──▶ Master / AUX ──▶ スピーカー
-                 ▲
-                 └── XLR ── 測定マイク
+```mermaid
+flowchart LR
+  mcp[soundcraft-ui-mcp] -->|HTTP| api[soundcraft-api]
+  tuner[utone-tuner] -->|HTTP| api
+  tuner <-->|USB| volt[Volt 2]
+  mic[測定マイク] -->|XLR| volt
+  subgraph ui12[Ui12]
+    ctrl[制御<br/>WebSocket]
+    ch[CH 7/8] --> bus[Master / AUX<br/>GEQ]
+  end
+  api -->|WebSocket| ctrl
+  volt -->|Monitor Out| ch
+  bus --> spk[スピーカー]
+  spk -.->|音| mic
 ```
 
 次の 3 つのルールに従う。
@@ -46,11 +52,11 @@ Python のプロジェクトは uv で動かす。Windows、macOS、Linux で動
 
 ## 3. soundcraft-api
 
-soundcraft-api は、soundcraft-ui-mcp のミキサー操作のコードを独立したリポジトリに移し、HTTP で使えるようにしたものである。ミキサー操作のコード自体は変えない。
+soundcraft-api はミキサーを操作し、その操作を HTTP で提供する。
 
 3 つの部分からなる。
 
-- **core**: ミキサーへの接続、状態のミラー、フェード、安全ルール。soundcraft-ui-mcp から移す。
+- **core**: ミキサーへの接続、状態のミラー、フェード、安全ルール。
 - **server**: FastAPI のアプリ。core の操作を 1 つずつ HTTP のエンドポイントとして公開する。FastAPI は `/docs` に API のページも自動で作るので、部員がブラウザで API を読み、試せる。
 - **client**: `Client`（同期）と `AsyncClient`（非同期）。メソッドは同じ。
 
@@ -65,9 +71,9 @@ SOUNDCRAFT_API_TOKEN=xxxx uv run soundcraft-api --host 0.0.0.0
 
 localhost で待ち受けるときは認証がいらない。それ以外のアドレスで待ち受けるときは、トークンを設定するか、`--no-auth` で認証を明示的に切る必要がある。
 
-### tuner のための新機能
+### tuner が使う主なエンドポイント
 
-ほとんどのエンドポイントは、既存の MCP ツールに対応する。tuner に必要なため、次の 3 つを新しく加える。
+tuner は特に次の 3 つのエンドポイントを使う。
 
 - `PUT /v1/geq/{target}`: GEQ の 31 バンドを 1 回のリクエストで設定する。
 - `GET /v1/fades`: 実行中のフェードを一覧する。tuner はこれでブーストが終わるのを待てる。
@@ -224,13 +230,13 @@ utone-tuner calibrate-geq                  # §5.4
 | `GET /v1/meters` | メーターのレベル |
 | `GET /v1/spectrum` | RTA を 31 バンドにまとめた値 |
 | `GET /v1/geq/{target}` | GEQ のゲイン |
-| `PUT /v1/geq/{target}` | GEQ の 31 バンドをまとめて設定する（新規） |
+| `PUT /v1/geq/{target}` | GEQ の 31 バンドをまとめて設定する |
 | `PUT /v1/geq/{target}/bands/{band}` | GEQ の 1 バンドを設定する |
 | `POST /v1/geq/{target}/reset` | GEQ をフラットに戻す（`confirm` が必要） |
 | `PUT /v1/geq/{target}/bypass` | GEQ をバイパスする |
-| `GET /v1/fades` | 実行中と最近のフェード（新規） |
+| `GET /v1/fades` | 実行中と最近のフェード |
 | `DELETE /v1/fades` | すべてのフェードを止める |
-| `WS /v1/stream` | メーター、RTA、状態の変化、フェードを送り続ける（新規） |
+| `WS /v1/stream` | メーター、RTA、状態の変化、フェードを送り続ける |
 
 エラーは `{"error": {"code": ..., "message": ...}}` の形で返る。
 
