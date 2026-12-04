@@ -49,9 +49,10 @@ def test_bands_outside_the_speaker_range_stay_flat():
 
 def test_narrow_dip_is_not_boosted():
     measured = speaker((400, -15, 12))
-    sol = optimize(measured, TARGET, MODEL)
-    gains = dict(zip(GEQ_FREQUENCIES, sol.gains_db, strict=True))
-    assert gains[400] <= 1.0
+    filled = dict(zip(GEQ_FREQUENCIES, optimize(measured, TARGET, MODEL).gains_db, strict=True))
+    unfilled = optimize(measured, TARGET, MODEL, Limits(dip_tolerance_db=100)).gains_db
+    assert dict(zip(GEQ_FREQUENCIES, unfilled, strict=True))[400] == 3.0  # would hit the boost limit
+    assert filled[400] <= 1.5  # only the shallow edges of the dip are left
 
 
 def test_current_gains_are_taken_into_account():

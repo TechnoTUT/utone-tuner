@@ -33,8 +33,8 @@ class Target:
     @property
     def band_range(self) -> tuple[float, float]:
         """Frequencies whose GEQ bands the tuner may move."""
-        lo = self.lf_cutoff_hz * 2 ** (-1 / 3)
-        hi = self.hf_cutoff_hz * 2 ** (1 / 3) if self.kind == "subwoofer" else self.hf_limit_hz
+        lo = self.lf_cutoff_hz * 2 ** (-1 / 6)
+        hi = self.hf_cutoff_hz * 2 ** (1 / 6) if self.kind == "subwoofer" else self.hf_limit_hz
         return lo, hi
 
     def curve(self, freqs: np.ndarray) -> np.ndarray:
