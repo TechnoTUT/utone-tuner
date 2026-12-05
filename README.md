@@ -31,7 +31,8 @@ utone-tuner は、これらの手順をすべて自動で行います。
 
 ```mermaid
 flowchart LR
-  tuner[utone-tuner] -->|HTTP| api[soundcraft-api]
+  mcp[soundcraft-ui-mcp] -->|HTTP| api[soundcraft-api]
+  tuner[utone-tuner] -->|HTTP| api
   tuner <-->|USB| volt[Volt 2]
   mic[測定マイク] -->|XLR| volt
   subgraph ui12[Ui12]
