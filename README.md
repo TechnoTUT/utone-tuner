@@ -1,14 +1,14 @@
 # utone-tuner
 
-会場の PA の周波数特性をフラットにする作業を自動化するツールです。
+会場の周波数特性をフラットにする作業を自動化するツールです。
 
-測定マイクで PA スピーカーを測り、Soundcraft Ui12 のグラフィック EQ を補正します。ミキサーは [soundcraft-api](https://github.com/TechnoTUT/soundcraft-api) を通して操作します。
+測定マイクで PA スピーカーを測定し、Soundcraft Ui12 のグラフィック EQ を補正します。ミキサーは [soundcraft-api](https://github.com/TechnoTUT/soundcraft-api) を通して操作します。
 
 設計は [docs/design.md](docs/design.md) を参照してください。
 
 ## 目的
 
-いまは Notion の手順書「Room EQ Wizard（REW）を用いた音響最適化」に沿って、手作業で次のように進めています。
+現在は「Room EQ Wizard（REW）を用いた音響最適化」に沿って、手作業による 5 つの手順で行われています。
 
 1. 測定しない出力をミュートし、EQ をフラットにする。
 2. REW でスピーカーを測定する。
@@ -22,18 +22,16 @@ utone-tuner は、これらの手順をすべて自動で行います。
 
 ## 全体構成
 
-システムは 3 つのリポジトリでできています。
+システムは 2 つのリポジトリから構成されます：
 
 | リポジトリ | 役割 |
 | --- | --- |
 | soundcraft-api | ミキサーを操作する HTTP サーバーと、その Python クライアント |
-| soundcraft-ui-mcp | MCP サーバー。soundcraft-api を呼ぶだけ |
 | utone-tuner（このリポジトリ） | スピーカーを測定し、soundcraft-api を通して GEQ を補正する |
 
 ```mermaid
 flowchart LR
-  mcp[soundcraft-ui-mcp] -->|HTTP| api[soundcraft-api]
-  tuner[utone-tuner] -->|HTTP| api
+  tuner[utone-tuner] -->|HTTP| api[soundcraft-api]
   tuner <-->|USB| volt[Volt 2]
   mic[測定マイク] -->|XLR| volt
   subgraph ui12[Ui12]
@@ -46,8 +44,6 @@ flowchart LR
   spk -.->|音| mic
 ```
 
-Python のプロジェクトは uv で動かします。Windows、macOS、Linux で動きます。
-
 ## セットアップ
 
 ```bash
@@ -56,7 +52,7 @@ cd utone-tuner
 uv sync
 ```
 
-- Linux では PortAudio を入れてください（`dnf install portaudio` / `apt install libportaudio2`）。Windows と macOS では追加のインストールはいりません。
+- Linux では PortAudio を入れてください（`dnf install portaudio` / `apt install libportaudio2`）。Windows と macOS では不要です。
 - soundcraft-api が動いていなければ、tuner が自動で起動します。ミキサーのアドレスは `MIXER_IP`（既定は `192.168.12.22`）で指定します。
 
 ## 使い方
@@ -80,4 +76,4 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
-テストは、偽のミキサーにつないだ soundcraft-api と、部屋を模したオーディオで動くので、機材はいりません。
+テストは、偽のミキサーにつないだ soundcraft-api と、部屋を模したオーディオで動くので、機材は不要です。
