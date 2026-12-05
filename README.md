@@ -46,12 +46,6 @@ flowchart LR
   spk -.->|音| mic
 ```
 
-次の 3 つのルールに従います。
-
-- **ミキサーに接続するのは soundcraft-api だけ。** サーバーは実行中のフェードをすべて覚えていて、人が同じつまみを動かしたことに気づけます。2 つのプログラムが同時に接続すると、互いの書き込みを人の操作と取り違えてしまいます。
-- **安全機構はサーバーに置く。** サーバーはレベルをゆっくり上げ、上限を超えるレベルは呼び出し側が確認しない限り拒否し、人の操作を優先します。どのクライアントも同じ保護を受けられます。
-- **リポジトリどうしは git submodule で参照する。** uv が submodule を path 依存としてインストールします。
-
 Python のプロジェクトは uv で動かします。Windows、macOS、Linux で動きます。
 
 ## セットアップ
@@ -63,7 +57,7 @@ uv sync
 ```
 
 - Linux では PortAudio を入れてください（`dnf install portaudio` / `apt install libportaudio2`）。Windows と macOS では追加のインストールはいりません。
-- 先に soundcraft-api を起動しておきます（起動方法は soundcraft-api の README を参照）。
+- soundcraft-api が動いていなければ、tuner が自動で起動します。ミキサーのアドレスは `MIXER_IP`（既定は `192.168.12.22`）で指定します。
 
 ## 使い方
 
