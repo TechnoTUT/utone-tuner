@@ -1,56 +1,8 @@
 # 設計
 
-## 1. 目的
+この文書は、各コンポーネントの設計を説明する。目的と全体構成は [README](../README.md) にある。
 
-会場の周波数特性をフラットにする作業を自動化したい。
-
-いまは Notion の手順書「Room EQ Wizard（REW）を用いた音響最適化」に沿って、手作業で次のように進めている。
-
-1. 測定しない出力をミュートし、EQ をフラットにする。
-2. REW でスピーカーを測定する。
-3. REW の「Optimise Gains」で、Ui12 のグラフィック EQ（GEQ）のゲインを計算する。
-4. 計算したゲインを Ui12 に手で入力する。
-5. もう一度測定して比べる。
-
-utone-tuner は、これらの手順をすべて自動で行う。
-
-フラットな特性は音作りの出発点である。ジャンルやイベントに合わせた音作りは、これまでどおり人がその上に重ねて行う。
-
-## 2. 全体構成
-
-システムは 3 つのリポジトリでできている。
-
-| リポジトリ | 役割 |
-| --- | --- |
-| soundcraft-api | ミキサーを操作する HTTP サーバーと、その Python クライアント |
-| soundcraft-ui-mcp | MCP サーバー。soundcraft-api を呼ぶだけ |
-| utone-tuner（このリポジトリ） | スピーカーを測定し、soundcraft-api を通して GEQ を補正する |
-
-```mermaid
-flowchart LR
-  mcp[soundcraft-ui-mcp] -->|HTTP| api[soundcraft-api]
-  tuner[utone-tuner] -->|HTTP| api
-  tuner <-->|USB| volt[Volt 2]
-  mic[測定マイク] -->|XLR| volt
-  subgraph ui12[Ui12]
-    ctrl[制御<br/>WebSocket]
-    ch[CH 7/8] --> bus[Master / AUX<br/>GEQ]
-  end
-  api -->|WebSocket| ctrl
-  volt -->|Monitor Out| ch
-  bus --> spk[スピーカー]
-  spk -.->|音| mic
-```
-
-次の 3 つのルールに従う。
-
-- **ミキサーに接続するのは soundcraft-api だけ。** サーバーは実行中のフェードをすべて覚えていて、人が同じつまみを動かしたことに気づける。2 つのプログラムが同時に接続すると、互いの書き込みを人の操作と取り違えてしまう。
-- **安全機構はサーバーに置く。** サーバーはレベルをゆっくり上げ、上限を超えるレベルは呼び出し側が確認しない限り拒否し、人の操作を優先する。どのクライアントも同じ保護を受けられる。
-- **リポジトリどうしは git submodule で参照する。** uv が submodule を path 依存としてインストールする。
-
-Python のプロジェクトは uv で動かす。Windows、macOS、Linux で動く。
-
-## 3. soundcraft-api
+## 1. soundcraft-api
 
 soundcraft-api はミキサーを操作し、その操作を HTTP で提供する。サーバーと Python クライアント（`Client` と `AsyncClient`）からなる。tuner はクライアントだけを使う。
 
@@ -62,13 +14,13 @@ tuner は特に次の 3 つの機能を使う。
 
 サーバーの起動方法、HTTP API、クライアントの使い方は [soundcraft-api の README](https://github.com/TechnoTUT/soundcraft-api) にある。
 
-## 4. soundcraft-ui-mcp
+## 2. soundcraft-ui-mcp
 
 soundcraft-ui-mcp は soundcraft-api を submodule として含む。MCP の各ツールは `AsyncClient` を 1 回呼び、その結果を返す。MCP サーバーは `SOUNDCRAFT_API_URL` と `SOUNDCRAFT_API_TOKEN` で API の場所を知るので、先に soundcraft-api を起動しておく必要がある。
 
-## 5. utone-tuner
+## 3. utone-tuner
 
-### 5.1 tuner がすること
+### 3.1 tuner がすること
 
 tuner は出力を 1 つずつ補正する（例: AUX 1/2）。出力ごとに次の手順を実行する。
 
@@ -81,9 +33,39 @@ tuner は出力を 1 つずつ補正する（例: AUX 1/2）。出力ごとに�
 7. **確認する。** もう一度測定する。まだ十分にフラットでなければ、5〜7 を最大 3 回まで繰り返す。
 8. **後片付けをする。** 手順 1 で保存した状態を、新しい GEQ 以外すべて元に戻す。途中で失敗したり中止したりした場合や、補正しても特性が良くならなかった場合は、GEQ も元に戻す。
 
+各手順がどの機器で行われるかを次の図に示す。番号は上の手順に対応する。
+
+```mermaid
+flowchart LR
+  subgraph pc[PC]
+    subgraph tuner[utone-tuner]
+      play[スイープを再生]
+      resp[特性を求める]
+      opt[ゲインを計算]
+    end
+    api[soundcraft-api]
+  end
+  subgraph ui12[Ui12]
+    ctrl[制御]
+    ch[CH 7/8] --> geq[Master / AUX<br/>GEQ]
+  end
+  play -->|"②〜④、⑦"| volt[Volt 2]
+  volt -->|Monitor Out| ch
+  geq --> spk[スピーカー]
+  spk -.->|音| mic[測定マイク]
+  mic -->|XLR| volt
+  volt -->|録音| resp
+  resp -->|⑤| opt
+  opt -->|"⑥ ゲインを書き込む"| api
+  opt -.->|"⑦ もう一度測る"| play
+  tuner -->|"① 準備<br/>⑧ 元に戻す"| api
+  api -->|WebSocket| ctrl
+  ctrl -.-> geq
+```
+
 tuner は GEQ をバイパスせず、フラットに戻す。バイパスしたままゲインを書き込むと、バイパスを解除したときにすべてのブーストが一度にかかる。これではサーバーの「ゆっくり上げる」安全ルールが働かない。
 
-### 5.2 測定
+### 3.2 測定
 
 - tuner は sounddevice ライブラリを使い、Volt 2 で再生と録音を行う。デバイスは「Volt 2」のように名前で探す。デバイス番号はコンピューターごとに違うからである。
 - オーディオの入出力は `AudioIO` というインターフェースを通すので、後から実装を差し替えられる。
@@ -91,7 +73,7 @@ tuner は GEQ をバイパスせず、フラットに戻す。バイパスした
 - テスト信号は 20 Hz〜20 kHz の対数サインスイープ。tuner は録音をインパルス応答に変え、さらに 1/6 オクターブで平滑化した周波数特性に変える。
 - マイクにはキャリブレーションファイルがないので、tuner は絶対音圧を測らない。特性のレベルではなく形を比べる。
 
-### 5.3 ゲインの計算
+### 3.3 ゲインの計算
 
 目標は、スピーカーの使用帯域の中でフラットな特性である。
 
@@ -108,11 +90,11 @@ tuner は最小二乗法でゲインを求める。補正後の特性と目標�
 - 隣り合うバンドのゲインが急に変わらないようにする。
 - 狭くて深いディップはブーストしない。たいてい部屋の反射が原因で、ブーストしても埋まらない。
 
-### 5.4 GEQ のフィルター形状
+### 3.4 GEQ のフィルター形状
 
 Soundcraft は Ui12 の GEQ のフィルター形状を公開していない。tuner は、各バンドが公称の 1/3 オクターブ周波数を中心とする Q ≈ 4.3 のピーキングフィルターだと仮定する。実際の形が違えば、補正は予測どおりには効かない。そのずれは手順 7 の再測定でわかり、次の手順 5 で補正し直す。
 
-### 5.5 設定
+### 3.5 設定
 
 会場プロファイル（TOML）に、出力とその目標を書く。すべての設定項目は `venue.example.toml` にある。
 
@@ -141,7 +123,7 @@ geq = "aux3"
 target = "subwoofer"
 ```
 
-### 5.6 コマンド
+### 3.6 コマンド
 
 ```bash
 utone-tuner check                          # API、オーディオデバイス、配線を確認する
