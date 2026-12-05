@@ -31,6 +31,12 @@ def _parser() -> argparse.ArgumentParser:
 
     a = sub.add_parser("apply", help="保存したゲインをもう一度反映する")
     a.add_argument("gains", type=Path, help="results/<run>/gains.json")
+
+    g = sub.add_parser("gui", help="GUI を起動してブラウザで開く")
+    g.add_argument("--host", default="127.0.0.1", help="待ち受けアドレス")
+    g.add_argument("--port", type=int, default=8765)
+    g.add_argument("--no-browser", action="store_true", help="ブラウザを開かない")
+    g.add_argument("--results", type=Path, default=Path("results"))
     return p
 
 
@@ -95,6 +101,25 @@ def cmd_apply(args: argparse.Namespace, api: Client) -> int:
     return 0
 
 
+def cmd_gui(args: argparse.Namespace, api: Client) -> int:
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from .gui import build_app
+
+    profile = Profile.load(args.profile)
+    app = build_app(profile, lambda: _audio(profile), api_url=api.url, results_dir=args.results)
+    host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0", "::") else args.host
+    url = f"http://{host}:{args.port}/"
+    print(f"GUI: {url} (Ctrl+C で終了)")
+    if not args.no_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
     logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(levelname)s %(message)s")
@@ -107,7 +132,7 @@ def main(argv: list[str] | None = None) -> None:
         except AudioDeviceError as exc:
             sys.exit(str(exc))
         return
-    commands = {"check": cmd_check, "tune": cmd_tune, "apply": cmd_apply}
+    commands = {"check": cmd_check, "tune": cmd_tune, "apply": cmd_apply, "gui": cmd_gui}
     try:
         ensure_server(args.api_url)  # start soundcraft-api on this computer if nothing answers
     except AutostartError as exc:
