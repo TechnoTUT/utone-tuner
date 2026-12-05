@@ -8,6 +8,7 @@ import logging
 import sys
 from pathlib import Path
 
+from soundcraft_api.autostart import AutostartError, ensure_server
 from soundcraft_api.client import ApiError, Client
 
 from .config import Profile
@@ -107,6 +108,10 @@ def main(argv: list[str] | None = None) -> None:
             sys.exit(str(exc))
         return
     commands = {"check": cmd_check, "tune": cmd_tune, "apply": cmd_apply}
+    try:
+        ensure_server(args.api_url)  # start soundcraft-api on this computer if nothing answers
+    except AutostartError as exc:
+        sys.exit(str(exc))
     with Client(args.api_url) as api:
         try:
             code = commands[args.command](args, api)

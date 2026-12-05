@@ -1115,7 +1115,7 @@ dependencies = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "scipy" },
-    { name = "soundcraft-api" },
+    { name = "soundcraft-api", extra = ["server"] },
     { name = "sounddevice" },
 ]
 
@@ -1123,7 +1123,6 @@ dependencies = [
 dev = [
     { name = "pytest" },
     { name = "ruff" },
-    { name = "soundcraft-api", extra = ["server"] },
     { name = "soundcraft-ui-mock" },
 ]
 
@@ -1132,7 +1131,7 @@ requires-dist = [
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "scipy", specifier = ">=1.14" },
-    { name = "soundcraft-api", editable = "soundcraft-api" },
+    { name = "soundcraft-api", extras = ["server"], editable = "soundcraft-api" },
     { name = "sounddevice", specifier = ">=0.5" },
 ]
 
@@ -1140,7 +1139,6 @@ requires-dist = [
 dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "ruff", specifier = ">=0.8" },
-    { name = "soundcraft-api", extras = ["server"], editable = "soundcraft-api" },
     { name = "soundcraft-ui-mock", editable = "soundcraft-api/mock" },
 ]
 

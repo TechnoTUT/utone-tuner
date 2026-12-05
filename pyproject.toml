@@ -8,7 +8,7 @@ dependencies = [
     "matplotlib>=3.9",
     "numpy>=2.0",
     "scipy>=1.14",
-    "soundcraft-api",
+    "soundcraft-api[server]",
     "sounddevice>=0.5",
 ]
 
@@ -21,7 +21,6 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "soundcraft-api[server]",
     "soundcraft-ui-mock",
     "pytest>=8.3",
     "ruff>=0.8",
