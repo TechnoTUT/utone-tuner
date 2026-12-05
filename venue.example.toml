@@ -3,7 +3,6 @@
 [audio]
 device = "Volt 2"     # デバイス名の一部
 mic_input = 1         # 測定マイクをつないだ入力
-loopback_input = 2    # calibrate-geq でループバックケーブルをつなぐ入力
 
 [signal]
 # Volt 2 の Monitor Out をつないだ Ui12 のチャンネル

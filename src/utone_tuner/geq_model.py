@@ -1,15 +1,13 @@
 """How each graphic EQ band changes the response.
 
 The tuner treats the GEQ as linear in dB: a band set to ``g`` dB changes the response by ``g * shape(f)``.
-The default shapes are peaking filters at the nominal 1/3-octave frequencies with Q 4.3.
-``utone-tuner calibrate-geq`` replaces them with shapes measured through a loopback cable.
+Soundcraft does not publish the filter shape, so each band is assumed to be a peaking filter at its nominal
+1/3-octave frequency with Q 4.3. The re-measurement after each correction absorbs what this assumption gets wrong.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 from soundcraft_api.core.converters import GEQ_FREQUENCIES
@@ -53,23 +51,3 @@ class GeqModel:
 
     def apply(self, freqs: np.ndarray, gains_db: np.ndarray) -> np.ndarray:
         return self.on(freqs) @ np.asarray(gains_db, dtype=float)
-
-    def save(self, path: Path) -> None:
-        data = {
-            "source": self.source,
-            "band_hz": list(GEQ_FREQUENCIES),
-            "freqs": self.freqs.round(3).tolist(),
-            "shapes": self.shapes.round(5).T.tolist(),
-        }
-        path.write_text(json.dumps(data))
-
-    @classmethod
-    def load(cls, path: Path) -> GeqModel:
-        data = json.loads(path.read_text())
-        return cls(np.array(data["freqs"]), np.array(data["shapes"]).T, data.get("source", str(path)))
-
-    @classmethod
-    def load_or_default(cls, path: Path | None, freqs: np.ndarray) -> GeqModel:
-        if path is not None and path.exists():
-            return cls.load(path)
-        return cls.default(freqs)

@@ -2,7 +2,6 @@
 
 import json
 
-import numpy as np
 import pytest
 from soundcraft_api.core import converters as cv
 
@@ -18,7 +17,6 @@ def profile(tmp_path, geq: str = "master") -> Profile:
     return Profile(
         outputs=[OutputConfig(name="Speaker 1", geq=geq, lf_cutoff_hz=60)],
         measure=MeasureConfig(sweep_sec=1.0),
-        geq_model=tmp_path / "geq_model.json",
     )
 
 
@@ -87,15 +85,3 @@ def test_aux_target_pulls_master_down_and_back(api, mixer, tmp_path):
     assert result.kept
     api.wait_fades()
     assert cv.fader_to_db(mixer.get_float("m.mix", 0)) == pytest.approx(0.0, abs=0.1)
-
-
-def test_calibrate_geq_recovers_band_shapes(api, mixer, tmp_path):
-    p = profile(tmp_path)
-    model = Tuner(api, FakeRoom(mixer, "master", []), p).calibrate_geq("Speaker 1")
-    f = model.freqs
-    i = cv.GEQ_FREQUENCIES.index(1000)
-    peak_hz = f[int(np.argmax(model.shapes[:, i]))]
-    assert 900 < peak_hz < 1100
-    assert model.shapes[:, i].max() == pytest.approx(1.0, abs=0.1)
-    model.save(p.geq_model)
-    assert p.geq_model.exists()

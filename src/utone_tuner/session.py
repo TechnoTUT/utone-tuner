@@ -11,7 +11,7 @@ from soundcraft_api.client import Client
 
 from .audio import AudioIO
 from .config import OutputConfig, Profile
-from .geq_model import BANDS, REFERENCE_GAIN_DB, GeqModel
+from .geq_model import BANDS, GeqModel
 from .measure import Measurer
 from .mixer import MixerSetup
 from .optimize import deviation_rms, optimize
@@ -80,7 +80,7 @@ class Tuner:
         p = self.profile
         output = p.output(output_name)
         target = output.target_curve()
-        model = GeqModel.load_or_default(p.geq_model, log_grid())
+        model = GeqModel.default(log_grid())
         setup = MixerSetup(self.api, output, p.signal.inputs)
         measurer = Measurer(self.audio, p.measure, p.audio.mic_input)
         monitor = setup.clip_monitor(p.measure.clip_margin_db)
@@ -123,27 +123,3 @@ class Tuner:
             errors = setup.restore(keep_geq=result is not None and result.kept)
             if result is not None:
                 result.restore_errors = errors
-
-    def calibrate_geq(self, output_name: str) -> GeqModel:
-        """Measure each GEQ band's shape through a loopback cable from the output to the loopback input."""
-        p = self.profile
-        output = p.output(output_name)
-        setup = MixerSetup(self.api, output, p.signal.inputs)
-        measurer = Measurer(self.audio, p.measure, p.audio.loopback_input)
-        monitor = setup.clip_monitor(p.measure.clip_margin_db)
-        try:
-            setup.prepare()
-            noise_rec, _ = measurer.noise()
-            level, _ = measurer.find_level(noise_rec, monitor)
-            reference = measurer.measure(level, monitor).response
-            shapes = np.zeros((len(reference.freqs), BANDS))
-            for band in range(BANDS):
-                self.api.set_geq_band(output.geq, band + 1, REFERENCE_GAIN_DB)
-                self.api.wait_fades(timeout=60)
-                boosted = measurer.measure(level, monitor).response
-                shapes[:, band] = (boosted.db - reference.db) / REFERENCE_GAIN_DB
-                self.api.set_geq_band(output.geq, band + 1, 0.0)
-                log.info("GEQ バンド %d/%d を測定しました", band + 1, BANDS)
-            return GeqModel(reference.freqs, shapes, f"measured via {output.geq}")
-        finally:
-            setup.restore(keep_geq=False)

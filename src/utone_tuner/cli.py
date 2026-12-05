@@ -1,4 +1,4 @@
-"""Command line: ``utone-tuner check | tune | apply | calibrate-geq | devices``."""
+"""Command line: ``utone-tuner check | devices | tune | apply``."""
 
 from __future__ import annotations
 
@@ -30,9 +30,6 @@ def _parser() -> argparse.ArgumentParser:
 
     a = sub.add_parser("apply", help="保存したゲインをもう一度反映する")
     a.add_argument("gains", type=Path, help="results/<run>/gains.json")
-
-    c = sub.add_parser("calibrate-geq", help="ループバックケーブルで GEQ のフィルター形状を測る")
-    c.add_argument("--output", required=True, help="ループバックをつないだ出力のプロファイル名")
     return p
 
 
@@ -58,8 +55,6 @@ def cmd_check(args: argparse.Namespace, api: Client) -> int:
     try:
         profile = Profile.load(args.profile)
         print(f"プロファイル: {args.profile} (出力: {', '.join(o.name for o in profile.outputs)})")
-        model = profile.geq_model
-        print(f"GEQ モデル: {model if model and model.exists() else '既定 (calibrate-geq 未実行)'}")
     except Exception as exc:  # noqa: BLE001
         print(f"プロファイル: {args.profile} を読めません: {exc}")
         return 1
@@ -99,19 +94,6 @@ def cmd_apply(args: argparse.Namespace, api: Client) -> int:
     return 0
 
 
-def cmd_calibrate(args: argparse.Namespace, api: Client) -> int:
-    from .session import Tuner
-
-    profile = Profile.load(args.profile)
-    if profile.geq_model is None:
-        print("プロファイルの geq_model に保存先を指定してください", file=sys.stderr)
-        return 1
-    model = Tuner(api, _audio(profile), profile).calibrate_geq(args.output)
-    model.save(profile.geq_model)
-    print(f"GEQ モデルを保存しました: {profile.geq_model}")
-    return 0
-
-
 def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
     logging.basicConfig(level=args.log_level.upper(), format="%(asctime)s %(levelname)s %(message)s")
@@ -124,7 +106,7 @@ def main(argv: list[str] | None = None) -> None:
         except AudioDeviceError as exc:
             sys.exit(str(exc))
         return
-    commands = {"check": cmd_check, "tune": cmd_tune, "apply": cmd_apply, "calibrate-geq": cmd_calibrate}
+    commands = {"check": cmd_check, "tune": cmd_tune, "apply": cmd_apply}
     with Client(args.api_url) as api:
         try:
             code = commands[args.command](args, api)

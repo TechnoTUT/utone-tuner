@@ -19,7 +19,6 @@ class AudioConfig(BaseModel):
     device: str = "Volt 2"
     samplerate: int = 48000
     mic_input: int = Field(1, ge=1, description="Volt 2 input with the measurement mic")
-    loopback_input: int = Field(2, ge=1, description="Volt 2 input for the GEQ calibration cable")
 
 
 class SignalConfig(BaseModel):
@@ -88,14 +87,10 @@ class Profile(BaseModel):
     measure: MeasureConfig = MeasureConfig()
     optimize: OptimizeConfig = OptimizeConfig()
     outputs: list[OutputConfig] = Field(min_length=1)
-    geq_model: Path | None = Path("geq_model.json")
 
     @classmethod
     def load(cls, path: Path) -> Profile:
-        profile = cls.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
-        if profile.geq_model is not None and not profile.geq_model.is_absolute():
-            profile = profile.model_copy(update={"geq_model": path.parent / profile.geq_model})
-        return profile
+        return cls.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
 
     def output(self, name: str) -> OutputConfig:
         for o in self.outputs:

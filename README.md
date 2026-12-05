@@ -27,7 +27,6 @@ uv run utone-tuner devices                            # オーディオデバイ
 uv run utone-tuner tune --output スピーカー②          # 1 つの出力を補正する
 uv run utone-tuner tune --output スピーカー② --positions 3   # マイク位置 3 か所の平均で補正する
 uv run utone-tuner apply results/<run>/gains.json     # 保存したゲインをもう一度反映する
-uv run utone-tuner calibrate-geq --output スピーカー①  # GEQ のフィルター形状を測る
 ```
 
 実行のたびに、結果を `results/<日時>-<出力>/` に保存します。
