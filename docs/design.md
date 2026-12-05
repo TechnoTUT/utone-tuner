@@ -134,8 +134,70 @@ utone-tuner check                          # API、オーディオデバイス�
 utone-tuner tune --output speaker2         # 1 つの出力を補正する
 utone-tuner tune --output speaker2 --positions 3
 utone-tuner apply results/<run>/gains.json # 保存したゲインをもう一度反映する
+utone-tuner gui                            # GUI を起動してブラウザで開く
 ```
 
 どのコマンドも、最初に soundcraft-api が動いていなければ起動する。
 
 実行のたびに、結果を `results/<日時>-<出力>/` に保存する。中身は、測定データ、反映したゲイン、補正前後のグラフ、REW に読み込める形式の補正前後の特性である。
+
+### 3.7 GUI
+
+GUI はブラウザで動く。tune の進み具合、測定した周波数特性、出力の GEQ をリアルタイムに表示し、tune を開始・中止できる。
+
+```mermaid
+flowchart LR
+  browser[ブラウザ] <-->|"HTTP<br/>WebSocket /ws"| web
+  subgraph tuner[utone-tuner gui]
+    web[Web サーバー]
+    worker[tune の実行]
+    watch[GEQ の監視]
+    worker -->|進み具合・測定結果| web
+    watch -->|GEQ| web
+  end
+  worker -->|HTTP| api[soundcraft-api]
+  watch -->|"WebSocket<br/>state ストリーム"| api
+  api --> ui12[Ui12]
+```
+
+#### 構成
+
+- `utone-tuner gui` は、tuner の Web サーバー（FastAPI と uvicorn）を起動し、ブラウザを開く。待ち受けアドレスは既定で `127.0.0.1:8765` で、`--host` と `--port` で変えられる。
+- ブラウザがつなぐのは tuner の Web サーバーだけである。Web サーバーは soundcraft-api のクライアントとしてミキサーの状態を受け取る。
+- 画面は React と Astryx で作り、`web/` に置く。見た目は TechnoTUT の他のツール（plmux）に合わせ、ブランドカラー、ロゴ入りのヘッダー、カード型のパネル、ライトとダークの切り替えを Astryx のテーマで表す。
+- ビルドした画面（`web/dist/`）は Web サーバーが配信する。ビルドには Node.js が必要で、ビルド結果はリポジトリに含めない。
+
+#### 画面
+
+| 部分 | 内容 |
+| --- | --- |
+| ヘッダー | ロゴ、ツール名、soundcraft-api とミキサーの接続状態、テーマの切り替え |
+| 操作 | 出力の選択、マイク位置の数、開始と中止のボタン。マイクを動かすときはダイアログで知らせ、「続ける」で次の測定に進む |
+| 進み具合 | いまの手順（準備、暗騒音、テストの音量、測定、補正 n 回目、後片付け）、テストレベル、S/N、補正前後の目標からのずれ、エラー |
+| 周波数特性 | 20 Hz〜20 kHz の対数軸のグラフ。目標、暗騒音、補正前、補正ごとの測定と予測を重ねる。測定が終わるたびに線が増える |
+| GEQ | 選んだ出力の 31 バンドのゲイン（棒）と、GEQ モデルで計算した合成カーブ。ミキサーの今の値を映すので、ブーストがゆっくり上がる様子や、人がつまみを動かした結果も見える。tune が書き込んだゲインを目標値として重ねる |
+
+#### GEQ のリアルタイム表示
+
+- Web サーバーは、起動時にプロファイルのすべての出力の GEQ を読み、soundcraft-api の `state` ストリームを購読する。
+- GEQ のパスが変わると、その出力の GEQ を読み直してブラウザに送る。フェード中のように変化が続くときは、100 ms ごとにまとめて送る。
+- 合成カーブは Web サーバーが `GeqModel` で計算する。tune の最適化と同じモデルを使うためである。
+- soundcraft-api との接続が切れたら、数秒おきにつなぎ直す。
+
+#### tune の実行
+
+- tune は Web サーバーの中の別スレッドで動く。同時に動かせる tune は 1 つだけで、実行中の開始要求は拒否する。
+- `Tuner` は、手順が進んだときと測定が終わったときに通知のコールバックを呼ぶ。Web サーバーはそれをブラウザに送る。
+- 中止を要求すると、`Tuner` は次の確認点で止まり、手順 8 の後片付けを行う。GEQ も元に戻す。確認点は手順の区切りと、再生中のクリップ監視（数百 ms ごと）である。
+- マイク位置の確認は、CLI では Enter キー、GUI ではダイアログで行う。
+- 結果は CLI と同じく `results/` に保存する。
+
+#### Web サーバーの API
+
+| メソッドとパス | 内容 |
+| --- | --- |
+| `GET /api/state` | いまの状態のすべて（プロファイルの出力、tune の状態と測定結果、すべての出力の GEQ）。ページを開いたときに使う |
+| `POST /api/tune` | tune を開始する。本文は `{"output": "speaker2", "positions": 1}` |
+| `POST /api/tune/stop` | tune を中止する |
+| `POST /api/tune/continue` | マイクを次の位置に置いたことを知らせる |
+| `WS /ws` | 変化を `{"type": ..., "data": ...}` で送る。`type` は `run`（tune の状態）、`response`（測定結果）、`geq`（出力の GEQ）、`api`（soundcraft-api の接続状態） |
