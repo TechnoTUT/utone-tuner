@@ -66,6 +66,14 @@ uv run utone-tuner devices                            # オーディオデバイ
 uv run utone-tuner tune --output speaker2             # 1 つの出力を補正する
 uv run utone-tuner tune --output speaker2 --positions 3   # マイク位置 3 か所の平均で補正する
 uv run utone-tuner apply results/<run>/gains.json     # 保存したゲインをもう一度反映する
+uv run utone-tuner gui                                # GUI を起動してブラウザで開く
+```
+
+GUI では、tune の開始と中止、測定した周波数特性、ミキサーの GEQ をリアルタイムに見られます。使う前に一度、画面をビルドします（Node.js が必要）。
+
+```bash
+npm --prefix web ci
+npm --prefix web run build
 ```
 
 実行のたびに、結果を `results/<日時>-<出力>/` に保存します。
@@ -76,5 +84,7 @@ uv run utone-tuner apply results/<run>/gains.json     # 保存したゲインを
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
+
+画面を変えるときは、`uv run utone-tuner gui --no-browser` を動かしたまま `npm --prefix web run dev` を実行すると、変更がすぐに反映されます。
 
 テストは、偽のミキサーにつないだ soundcraft-api と、部屋を模したオーディオで動くので、機材は不要です。
