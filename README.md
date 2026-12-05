@@ -1,8 +1,8 @@
 # utone-tuner
 
-会場の周波数特性をフラットにする作業を自動化するツールです。
+"The Utopia Tone" の PA チューニングを自動化するツールです。スピーカーを測定し、Soundcraft Ui12 のグラフィック EQ で周波数特性をフラットにします。
 
-測定マイクで PA スピーカーを測定し、Soundcraft Ui12 のグラフィック EQ を補正します。ミキサーは [soundcraft-api](https://github.com/TechnoTUT/soundcraft-api) を通して操作します。
+測定には測定マイクを使います。ミキサーは [soundcraft-api](https://github.com/TechnoTUT/soundcraft-api) を通して操作します。
 
 設計は [docs/design.md](docs/design.md) を参照してください。
 
