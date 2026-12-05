@@ -15,7 +15,7 @@ from .conftest import FakeRoom
 
 def profile(tmp_path, geq: str = "master") -> Profile:
     return Profile(
-        outputs=[OutputConfig(name="Speaker 1", geq=geq, lf_cutoff_hz=60)],
+        outputs=[OutputConfig(name="speaker1", geq=geq, lf_cutoff_hz=60)],
         measure=MeasureConfig(sweep_sec=1.0),
     )
 
@@ -28,7 +28,7 @@ def test_tune_flattens_and_restores(api, mixer, tmp_path):
     api.wait_fades()
     room = FakeRoom(mixer, "master", [(125, 9, 4), (3000, 5, 2)])
 
-    result = Tuner(api, room, profile(tmp_path)).tune("Speaker 1")
+    result = Tuner(api, room, profile(tmp_path)).tune("speaker1")
 
     assert result.kept
     assert result.best.rms_db < result.before_rms_db / 2
@@ -46,7 +46,7 @@ def test_tune_flattens_and_restores(api, mixer, tmp_path):
     saved = json.loads((path / "gains.json").read_text())
     assert saved["gains_db"] == result.best.gains_db and saved["geq"] == "master"
     assert (path / "plot.png").stat().st_size > 0
-    assert (path / "before.txt").read_text().startswith("* Speaker 1 before")
+    assert (path / "before.txt").read_text().startswith("* speaker1 before")
 
 
 def test_failure_restores_old_geq(api, mixer, tmp_path):
@@ -61,7 +61,7 @@ def test_failure_restores_old_geq(api, mixer, tmp_path):
             return super().playrec(signal, inputs)
 
     with pytest.raises(RuntimeError, match="cable pulled"):
-        Tuner(api, BrokenRoom(mixer, "master", [(125, 9, 4)]), profile(tmp_path)).tune("Speaker 1")
+        Tuner(api, BrokenRoom(mixer, "master", [(125, 9, 4)]), profile(tmp_path)).tune("speaker1")
     api.wait_fades()
     assert mixer.geq("master") == pytest.approx(old, abs=0.06)
     assert mixer.get("i.0.mute") == 0
@@ -70,7 +70,7 @@ def test_failure_restores_old_geq(api, mixer, tmp_path):
 def test_aux_without_send_is_refused_before_measuring(api, mixer, tmp_path):
     room = FakeRoom(mixer, "aux1", [])
     with pytest.raises(SetupError, match="AUX 1"):
-        Tuner(api, room, profile(tmp_path, geq="aux1")).tune("Speaker 1")
+        Tuner(api, room, profile(tmp_path, geq="aux1")).tune("speaker1")
     assert room.calls == 0
     assert mixer.get("i.0.mute") == 0
     assert mixer.get("a.1.mute") == 0  # other AUX unmuted again
@@ -81,7 +81,7 @@ def test_aux_target_pulls_master_down_and_back(api, mixer, tmp_path):
         api.set_aux_send(1, ("input", n), 0.0)
     api.wait_fades()
     room = FakeRoom(mixer, "aux1", [(250, 6, 3)])
-    result = Tuner(api, room, profile(tmp_path, geq="aux1")).tune("Speaker 1")
+    result = Tuner(api, room, profile(tmp_path, geq="aux1")).tune("speaker1")
     assert result.kept
     api.wait_fades()
     assert cv.fader_to_db(mixer.get_float("m.mix", 0)) == pytest.approx(0.0, abs=0.1)

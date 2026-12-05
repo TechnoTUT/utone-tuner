@@ -63,8 +63,8 @@ uv sync
 ```bash
 uv run utone-tuner check                              # API、プロファイル、オーディオデバイスを確認する
 uv run utone-tuner devices                            # オーディオデバイスを一覧する
-uv run utone-tuner tune --output スピーカー②          # 1 つの出力を補正する
-uv run utone-tuner tune --output スピーカー② --positions 3   # マイク位置 3 か所の平均で補正する
+uv run utone-tuner tune --output speaker2             # 1 つの出力を補正する
+uv run utone-tuner tune --output speaker2 --positions 3   # マイク位置 3 か所の平均で補正する
 uv run utone-tuner apply results/<run>/gains.json     # 保存したゲインをもう一度反映する
 ```
 

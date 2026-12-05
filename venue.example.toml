@@ -11,20 +11,21 @@ inputs = [["input", 7], ["input", 8]]
 [optimize]
 max_boost_db = 3.0
 
+# 出力名は英数字と _ . - だけ（コマンドの --output と結果のディレクトリ名に使う）
 [[outputs]]
-name = "スピーカー①"
+name = "speaker1"
 geq = "master"
 target = "full_range"
 lf_cutoff_hz = 80
 
 [[outputs]]
-name = "スピーカー②"
+name = "speaker2"
 geq = "aux1"
 target = "full_range"
 lf_cutoff_hz = 80
 
 [[outputs]]
-name = "ウーファー"
+name = "subwoofer"
 geq = "aux3"
 target = "subwoofer"
 lf_cutoff_hz = 35

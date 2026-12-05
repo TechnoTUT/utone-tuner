@@ -110,19 +110,19 @@ device = "Volt 2"
 inputs = [["input", 7], ["input", 8]]
 
 [[outputs]]
-name = "スピーカー①"
+name = "speaker1"
 geq = "master"
 target = "full_range"
 lf_cutoff_hz = 80
 
 [[outputs]]
-name = "スピーカー②"
+name = "speaker2"
 geq = "aux1"
 target = "full_range"
 lf_cutoff_hz = 80
 
 [[outputs]]
-name = "ウーファー"
+name = "subwoofer"
 geq = "aux3"
 target = "subwoofer"
 ```
@@ -131,8 +131,8 @@ target = "subwoofer"
 
 ```bash
 utone-tuner check                          # API、オーディオデバイス、配線を確認する
-utone-tuner tune --output スピーカー②       # 1 つの出力を補正する
-utone-tuner tune --output スピーカー② --positions 3
+utone-tuner tune --output speaker2         # 1 つの出力を補正する
+utone-tuner tune --output speaker2 --positions 3
 utone-tuner apply results/<run>/gains.json # 保存したゲインをもう一度反映する
 ```
 

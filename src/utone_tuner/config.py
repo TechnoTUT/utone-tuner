@@ -59,7 +59,8 @@ class OptimizeConfig(BaseModel):
 
 
 class OutputConfig(BaseModel):
-    name: str
+    # used on the command line and in result directory names
+    name: str = Field(pattern=r"^[A-Za-z0-9_.-]+$", description="ASCII letters, digits, '_', '.' or '-'")
     geq: str
     target: Literal["full_range", "subwoofer"] = "full_range"
     lf_cutoff_hz: float | None = None
