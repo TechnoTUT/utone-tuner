@@ -103,3 +103,25 @@ def test_stop_while_waiting_for_the_mic(gui, api, mixer):
 def test_page_without_build(gui):
     r = gui.get("/")
     assert r.status_code == 503 and "npm" in r.text
+
+
+def test_shutdown_needs_the_token(api, mixer, tmp_path):
+    calls = []
+    app = build_app(
+        profile(),
+        lambda: FakeRoom(mixer, "master", []),
+        api_url=api.url,
+        static_dir=tmp_path,
+        shutdown=lambda: calls.append(1),
+        shutdown_token="s3cret",
+    )
+    with TestClient(app) as client:
+        assert client.post("/api/shutdown").status_code == 403
+        assert client.post("/api/shutdown", headers={"X-Shutdown-Token": "nope"}).status_code == 403
+        assert calls == []
+        assert client.post("/api/shutdown", headers={"X-Shutdown-Token": "s3cret"}).status_code == 200
+        assert calls == [1]
+
+
+def test_shutdown_is_off_without_a_token(gui):
+    assert gui.post("/api/shutdown").status_code == 404

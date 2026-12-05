@@ -3,9 +3,8 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {Grid, GridSpan} from '@astryxdesign/core/Grid';
 import {Icon} from '@astryxdesign/core/Icon';
-import {HStack, Layout, LayoutContent, LayoutHeader, VStack} from '@astryxdesign/core/Layout';
+import {HStack, Layout, LayoutContent, LayoutHeader, LayoutPanel, VStack} from '@astryxdesign/core/Layout';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
@@ -34,7 +33,7 @@ const STEP_LABELS: Record<string, string> = {
 const STATUS: Record<Run['status'], {label: string; variant: Variant}> = {
   idle: {label: '待機中', variant: 'neutral'},
   running: {label: '実行中', variant: 'accent'},
-  waiting: {label: 'マイクの移動待ち', variant: 'warning'},
+  waiting: {label: 'マイク待ち', variant: 'warning'},
   done: {label: '完了', variant: 'success'},
   cancelled: {label: '中止', variant: 'neutral'},
   error: {label: 'エラー', variant: 'error'},
@@ -231,61 +230,53 @@ function MicDialog({run}: {run: Run}) {
   );
 }
 
-function Dashboard({state}: {state: State}) {
+function Charts({state, output}: {state: State; output: string}) {
   const run = state.run;
-  const [selected, setSelected] = useState(state.outputs[0]?.name ?? '');
-  // while a run is active (or after it), show the output it tuned
-  const output = run.output && (isActive(run) || run.output === selected) ? run.output : selected;
   const geqTarget = state.outputs.find(o => o.name === output)?.geq ?? '';
   const applied = isActive(run) && run.geq === geqTarget ? run.applied_gains_db : null;
-
   return (
-    <Grid columns={{minWidth: 320, max: 3, repeat: 'fit'}} gap={4}>
-      <VStack gap={4}>
-        <ControlCard state={state} output={output} onOutput={setSelected} />
-        <ProgressCard run={run} />
-      </VStack>
-      <GridSpan columns={2}>
+    <VStack gap={4}>
+      <Card>
         <VStack gap={4}>
-          <Card>
-            <VStack gap={4}>
-              <HStack hAlign="between" vAlign="center">
-                <Heading level={4} accessibilityLevel={2}>
-                  周波数特性
-                </Heading>
-                <Text type="supporting" color="secondary">
-                  dB (1/6 オクターブ平滑化)
-                </Text>
-              </HStack>
-              <ResponseChart responses={state.responses} />
-            </VStack>
-          </Card>
-          <Card>
-            <VStack gap={4}>
-              <HStack hAlign="between" vAlign="center">
-                <Heading level={4} accessibilityLevel={2}>
-                  GEQ
-                </Heading>
-                <Text type="supporting" color="secondary">
-                  {output} ({geqTarget}) · dB
-                </Text>
-              </HStack>
-              <GeqChart geq={state.geq[geqTarget]} bandsHz={state.bands_hz} gridHz={state.grid_hz} applied={applied} />
-            </VStack>
-          </Card>
+          <HStack hAlign="between" vAlign="center">
+            <Heading level={4} accessibilityLevel={2}>
+              周波数特性
+            </Heading>
+            <Text type="supporting" color="secondary">
+              dB (1/6 オクターブ平滑化)
+            </Text>
+          </HStack>
+          <ResponseChart responses={state.responses} />
         </VStack>
-      </GridSpan>
-      <MicDialog run={run} />
-    </Grid>
+      </Card>
+      <Card>
+        <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center">
+            <Heading level={4} accessibilityLevel={2}>
+              GEQ
+            </Heading>
+            <Text type="supporting" color="secondary">
+              {output} ({geqTarget}) · dB
+            </Text>
+          </HStack>
+          <GeqChart geq={state.geq[geqTarget]} bandsHz={state.bands_hz} gridHz={state.grid_hz} applied={applied} />
+        </VStack>
+      </Card>
+    </VStack>
   );
 }
 
 export default function App({mode, onToggleMode}: {mode: Mode; onToggleMode: () => void}) {
   const {state, isConnected} = useLive();
+  const [selected, setSelected] = useState<string | null>(null);
+  const run = state?.run;
+  // the output the last run tuned, until another one is chosen; always the running one while a run is active
+  const chosen = selected ?? run?.output ?? state?.outputs[0]?.name ?? '';
+  const output = run?.output && isActive(run) ? run.output : chosen;
 
   useEffect(() => {
-    document.title = state?.run && isActive(state.run) ? `${STATUS[state.run.status].label} - utone-tuner` : 'utone-tuner';
-  }, [state?.run]);
+    document.title = run && isActive(run) ? `${STATUS[run.status].label} - utone-tuner` : 'utone-tuner';
+  }, [run]);
 
   return (
     <Layout
@@ -294,6 +285,16 @@ export default function App({mode, onToggleMode}: {mode: Mode; onToggleMode: () 
         <LayoutHeader hasDivider>
           <Header state={state} isConnected={isConnected} mode={mode} onToggleMode={onToggleMode} />
         </LayoutHeader>
+      }
+      start={
+        state && (
+          <LayoutPanel width={380} padding={6} label="操作と進み具合">
+            <VStack gap={4}>
+              <ControlCard state={state} output={output} onOutput={setSelected} />
+              <ProgressCard run={state.run} />
+            </VStack>
+          </LayoutPanel>
+        )
       }
       content={
         <LayoutContent role="main" padding={6}>
@@ -308,7 +309,8 @@ export default function App({mode, onToggleMode}: {mode: Mode; onToggleMode: () 
                 description={state.api.error ?? undefined}
               />
             )}
-            {state && <Dashboard state={state} />}
+            {state && <Charts state={state} output={output} />}
+            {state && <MicDialog run={state.run} />}
           </VStack>
         </LayoutContent>
       }

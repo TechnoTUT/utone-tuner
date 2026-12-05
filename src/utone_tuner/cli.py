@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -110,13 +111,29 @@ def cmd_gui(args: argparse.Namespace, api: Client) -> int:
     from .gui import build_app
 
     profile = Profile.load(args.profile)
-    app = build_app(profile, lambda: _audio(profile), api_url=api.url, results_dir=args.results)
+    server: uvicorn.Server | None = None
+
+    def shutdown() -> None:
+        if server is not None:
+            server.should_exit = True
+
+    app = build_app(
+        profile,
+        lambda: _audio(profile),
+        api_url=api.url,
+        results_dir=args.results,
+        shutdown=shutdown,
+        shutdown_token=os.environ.get("UTONE_TUNER_SHUTDOWN_TOKEN"),
+    )
     host = "localhost" if args.host in ("127.0.0.1", "0.0.0.0", "::") else args.host
     url = f"http://{host}:{args.port}/"
     print(f"GUI: {url} (Ctrl+C で終了)")
     if not args.no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    server = uvicorn.Server(
+        uvicorn.Config(app, host=args.host, port=args.port, log_level="warning", timeout_graceful_shutdown=5)
+    )
+    server.run()
     return 0
 
 

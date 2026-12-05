@@ -12,6 +12,7 @@ import copy
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -358,7 +359,11 @@ def build_app(
     api_url: str | None = None,
     results_dir: Path = Path("results"),
     static_dir: Path | None = None,
+    shutdown: Callable[[], None] | None = None,
+    shutdown_token: str | None = None,
 ) -> FastAPI:
+    """``shutdown`` stops the web server. With a ``shutdown_token``, ``POST /api/shutdown`` calls it when the request
+    carries the token in ``X-Shutdown-Token``. The desktop app uses it to close the server it started."""
     hub = Hub()
     state = GuiState(profile, hub)
     runner = TuneRunner(state, lambda: Client(api_url), make_audio, results_dir)
@@ -409,18 +414,41 @@ def build_app(
         runner.proceed()
         return {"ok": True}
 
+    @app.post("/api/shutdown")
+    async def shutdown_server(request: Request) -> Any:
+        if shutdown is None or not shutdown_token:
+            return error(404, "Not Found")
+        if not secrets.compare_digest(request.headers.get("x-shutdown-token", ""), shutdown_token):
+            return error(403, "合言葉が違います")
+        runner.stop()
+        shutdown()
+        return {"ok": True}
+
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
         await websocket.accept()
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
         hub.queues.add(queue)
-        try:
+
+        async def send() -> None:
             await websocket.send_json({"type": "state", "data": state.snapshot()})
             while True:
                 await websocket.send_json(await queue.get())
-        except (WebSocketDisconnect, RuntimeError):
-            pass
+
+        async def receive() -> None:
+            # the browser sends nothing; this notices when it goes away, even while nothing changes
+            while True:
+                await websocket.receive_text()
+
+        tasks = [asyncio.create_task(send()), asyncio.create_task(receive())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         finally:
+            for t in tasks:
+                t.cancel()
+            for t in tasks:
+                with contextlib.suppress(asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
+                    await t
             hub.queues.discard(queue)
 
     static = static_dir or web_dir()

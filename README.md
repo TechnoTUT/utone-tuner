@@ -76,6 +76,15 @@ npm --prefix web ci
 npm --prefix web run build
 ```
 
+GUI はデスクトップアプリとしても開けます。アプリは `uv run utone-tuner gui` を起動して自分のウインドウに表示し、閉じるとミキサーを元に戻してから終了します。
+
+```bash
+npm --prefix desktop ci
+npm --prefix desktop start
+```
+
+リポジトリの場所は `UTONE_TUNER_DIR`（既定は `desktop/` の親）、会場プロファイルは `UTONE_TUNER_PROFILE`（既定は `venue.toml`）で変えられます。
+
 実行のたびに、結果を `results/<日時>-<出力>/` に保存します。
 
 ## 開発

@@ -95,10 +95,10 @@ class Tuner:
     def _measure(self, measurer: Measurer, level: float, positions: int, monitor: Callable[[], None]) -> Response:
         responses = []
         for i in range(positions):
+            self._emit("step", step="measure", position=i, positions=positions)
             if self.prompt is not None and positions > 1:
                 self.prompt(i, positions)
                 self._check()
-            self._emit("step", step="measure", position=i, positions=positions)
             responses.append(measurer.measure(level, monitor).response)
         return average(responses)
 

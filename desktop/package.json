@@ -1,0 +1,13 @@
+{
+  "name": "utone-tuner-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "utone-tuner GUI as a desktop app",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}
